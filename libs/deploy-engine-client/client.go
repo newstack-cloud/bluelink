@@ -993,6 +993,48 @@ func (c *Client) CleanupReconciliationResults(
 	return resp.Data, nil
 }
 
+// RunStateHousekeeping triggers the upkeep the state backend needs on its own storage,
+// such as reclaiming storage that interrupted writes left behind.
+// This is an asynchronous operation that returns immediately after triggering it.
+// What housekeeping involves is up to the backend. A backend that needs none still
+// starts an operation, which completes having deleted nothing.
+//
+// Poll the operation with GetCleanupOperation or WaitForCleanupCompletion using
+// manage.CleanupTypeStateHousekeeping.
+//
+// This is the `POST {baseURL}/v1/state/housekeeping` API endpoint.
+func (c *Client) RunStateHousekeeping(
+	ctx context.Context,
+) (*manage.CleanupOperation, error) {
+	url := fmt.Sprintf("%s/v1/state/housekeeping", c.endpoint)
+	resp := &types.CleanupOperationResponse{}
+	err := c.startCleanupOperation(ctx, url, resp)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
+}
+
+// CleanupAuditRecords triggers cleanup of old audit records.
+// This is an asynchronous operation that returns immediately after triggering the cleanup.
+// Audit records older than the configured retention period will be removed.
+//
+// Poll the operation with GetCleanupOperation or WaitForCleanupCompletion using
+// manage.CleanupTypeAuditRecords.
+//
+// This is the `POST {baseURL}/v1/audit/records/cleanup` API endpoint.
+func (c *Client) CleanupAuditRecords(
+	ctx context.Context,
+) (*manage.CleanupOperation, error) {
+	url := fmt.Sprintf("%s/v1/audit/records/cleanup", c.endpoint)
+	resp := &types.CleanupOperationResponse{}
+	err := c.startCleanupOperation(ctx, url, resp)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
+}
+
 // GetCleanupOperation retrieves the status of a cleanup operation by ID.
 // This is used to poll the status of an asynchronous cleanup operation.
 func (c *Client) GetCleanupOperation(
@@ -1023,6 +1065,10 @@ func (c *Client) cleanupStatusURL(cleanupType manage.CleanupType, operationID st
 		return fmt.Sprintf("%s/v1/deployments/changes/cleanup/%s", c.endpoint, operationID)
 	case manage.CleanupTypeReconciliationResults:
 		return fmt.Sprintf("%s/v1/deployments/reconciliation-results/cleanup/%s", c.endpoint, operationID)
+	case manage.CleanupTypeAuditRecords:
+		return fmt.Sprintf("%s/v1/audit/records/cleanup/%s", c.endpoint, operationID)
+	case manage.CleanupTypeStateHousekeeping:
+		return fmt.Sprintf("%s/v1/state/housekeeping/%s", c.endpoint, operationID)
 	default:
 		return ""
 	}
