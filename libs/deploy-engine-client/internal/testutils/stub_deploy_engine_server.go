@@ -84,7 +84,7 @@ func CreateDeployEngineServer(
 
 	router.HandleFunc(
 		"/v1/validations/cleanup",
-		ctrl.cleanupBlueprintValidationsHandler,
+		ctrl.cleanupHandler(manage.CleanupTypeValidations),
 	).Methods("POST")
 
 	router.HandleFunc(
@@ -109,7 +109,7 @@ func CreateDeployEngineServer(
 
 	router.HandleFunc(
 		"/v1/deployments/changes/cleanup",
-		ctrl.cleanupChangesetsHandler,
+		ctrl.cleanupHandler(manage.CleanupTypeChangesets),
 	).Methods("POST")
 
 	router.HandleFunc(
@@ -149,7 +149,7 @@ func CreateDeployEngineServer(
 
 	router.HandleFunc(
 		"/v1/events/cleanup",
-		ctrl.cleanupEventsHandler,
+		ctrl.cleanupHandler(manage.CleanupTypeEvents),
 	).Methods("POST")
 
 	router.HandleFunc(
@@ -169,12 +169,32 @@ func CreateDeployEngineServer(
 
 	router.HandleFunc(
 		"/v1/deployments/reconciliation-results/cleanup",
-		ctrl.cleanupReconciliationResultsHandler,
+		ctrl.cleanupHandler(manage.CleanupTypeReconciliationResults),
 	).Methods("POST")
 
 	router.HandleFunc(
 		"/v1/deployments/reconciliation-results/cleanup/{id}",
 		ctrl.getCleanupStatusHandler(manage.CleanupTypeReconciliationResults),
+	).Methods("GET")
+
+	router.HandleFunc(
+		"/v1/audit/records/cleanup",
+		ctrl.cleanupHandler(manage.CleanupTypeAuditRecords),
+	).Methods("POST")
+
+	router.HandleFunc(
+		"/v1/audit/records/cleanup/{id}",
+		ctrl.getCleanupStatusHandler(manage.CleanupTypeAuditRecords),
+	).Methods("GET")
+
+	router.HandleFunc(
+		"/v1/state/housekeeping",
+		ctrl.cleanupHandler(manage.CleanupTypeStateHousekeeping),
+	).Methods("POST")
+
+	router.HandleFunc(
+		"/v1/state/housekeeping/{id}",
+		ctrl.getCleanupStatusHandler(manage.CleanupTypeStateHousekeeping),
 	).Methods("GET")
 
 	if serverConfig.UseUnixDomainSocket {
@@ -289,13 +309,6 @@ func (c *stubDeployEngineController) streamBlueprintValidationEventsHandler(
 
 	failStream := id == c.serverConfig.FailingStreamTriggerID
 	streamEvents(w, c.stubValidationEvents, failStream)
-}
-
-func (c *stubDeployEngineController) cleanupBlueprintValidationsHandler(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	c.writeCleanupOperationResponse(w, manage.CleanupTypeValidations)
 }
 
 func (c *stubDeployEngineController) createChangesetHandler(
@@ -585,25 +598,12 @@ func (c *stubDeployEngineController) handlePostErrorTriggers(
 	return false
 }
 
-func (c *stubDeployEngineController) cleanupChangesetsHandler(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	c.writeCleanupOperationResponse(w, manage.CleanupTypeChangesets)
-}
-
-func (c *stubDeployEngineController) cleanupEventsHandler(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	c.writeCleanupOperationResponse(w, manage.CleanupTypeEvents)
-}
-
-func (c *stubDeployEngineController) cleanupReconciliationResultsHandler(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	c.writeCleanupOperationResponse(w, manage.CleanupTypeReconciliationResults)
+func (c *stubDeployEngineController) cleanupHandler(
+	cleanupType manage.CleanupType,
+) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c.writeCleanupOperationResponse(w, cleanupType)
+	}
 }
 
 func (c *stubDeployEngineController) writeCleanupOperationResponse(

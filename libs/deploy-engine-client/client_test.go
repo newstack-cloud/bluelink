@@ -231,6 +231,16 @@ func (s *ClientSuite) Test_fails_to_setup_client_due_to_failing_oauth_provider_t
 	)
 }
 
+func (s *ClientSuite) createAPIKeyClient(apiKey string) *Client {
+	client, err := NewClient(
+		WithClientEndpoint(s.deployEngineServer.URL),
+		WithClientAuthMethod(AuthMethodAPIKey),
+		WithClientAPIKey(apiKey),
+	)
+	s.Require().NoError(err)
+	return client
+}
+
 func (s *ClientSuite) prepareTestSocketDir() {
 	workingDir, err := os.Getwd()
 	s.Require().NoError(err)
