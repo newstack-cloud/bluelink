@@ -1,12 +1,12 @@
 module github.com/newstack-cloud/bluelink/libs/deploy-engine-client
 
-go 1.25.0
+go 1.26.0
 
 require (
 	github.com/gorilla/mux v1.8.1
-	github.com/newstack-cloud/bluelink/libs/blueprint v0.54.0
-	github.com/newstack-cloud/bluelink/libs/blueprint-state v0.9.1
-	github.com/newstack-cloud/bluelink/libs/common v0.4.0
+	github.com/newstack-cloud/bluelink/libs/blueprint v0.57.0
+	github.com/newstack-cloud/bluelink/libs/blueprint-state v0.13.1
+	github.com/newstack-cloud/bluelink/libs/common v0.6.0
 	github.com/r3labs/sse/v2 v2.10.0
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.71.0
@@ -29,7 +29,7 @@ require (
 	go.uber.org/multierr v1.10.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/net v0.52.0 // indirect
+	golang.org/x/net v0.60.0 // indirect
 	gopkg.in/cenkalti/backoff.v1 v1.1.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
