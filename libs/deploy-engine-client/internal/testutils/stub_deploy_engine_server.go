@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -46,6 +47,9 @@ type TestServerConfig struct {
 	DriftDetectedChangesetID     string
 	UseUnixDomainSocket          bool
 	UnixDomainSocketPath         string
+	// Called with the query parameters of each audit trail query the server receives,
+	// so tests can check how a client encoded its filters.
+	AuditQueryRecorder func(query url.Values)
 }
 
 func CreateDeployEngineServer(
@@ -185,6 +189,16 @@ func CreateDeployEngineServer(
 	router.HandleFunc(
 		"/v1/audit/records/cleanup/{id}",
 		ctrl.getCleanupStatusHandler(manage.CleanupTypeAuditRecords),
+	).Methods("GET")
+
+	router.HandleFunc(
+		"/v1/audit/records",
+		ctrl.queryAuditRecordsHandler,
+	).Methods("GET")
+
+	router.HandleFunc(
+		"/v1/audit/records/{id}",
+		ctrl.getAuditRecordHandler,
 	).Methods("GET")
 
 	router.HandleFunc(
@@ -782,22 +796,11 @@ func writeUnprocessableEntityError(w http.ResponseWriter) {
 			},
 		},
 	}
-	bodyBytes, _ := json.Marshal(response)
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusUnprocessableEntity)
-	w.Write(bodyBytes)
+	writeJSON(w, http.StatusUnprocessableEntity, response)
 }
 
 func writeInternalServerError(w http.ResponseWriter) {
-	response := errors.Response{
-		Message: "an unexpected error occurred",
-	}
-	bodyBytes, _ := json.Marshal(response)
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusInternalServerError)
-	w.Write(bodyBytes)
+	writeJSONError(w, http.StatusInternalServerError, "an unexpected error occurred")
 }
 
 // Decodes a JSON request body into the provided payload
@@ -945,4 +948,115 @@ func NewInstanceState(id string, name string, status core.InstanceStatus) *state
 		Exports:         map[string]*state.ExportState{},
 		ChildBlueprints: map[string]*state.InstanceState{},
 	}
+}
+
+const (
+	// StubAuditRecordID is the ID of the first audit record the stub server holds,
+	// the only one it serves by ID.
+	StubAuditRecordID = "test-audit-record-id-1"
+	// StubSecondAuditRecordID is the ID of the second audit record the stub server holds.
+	StubSecondAuditRecordID = "test-audit-record-id-2"
+	// StubMissingCursorAction is an action filter that makes the stub server answer a
+	// query with a page that reports more records but carries no cursor.
+	StubMissingCursorAction = "test.missing-cursor"
+)
+
+// The stub's trail holds two records. A query for a limit of 1 gets the first with a
+// cursor to the second, so a client's paging can be exercised.
+func (c *stubDeployEngineController) queryAuditRecordsHandler(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	params := r.URL.Query()
+	if c.serverConfig.AuditQueryRecorder != nil {
+		c.serverConfig.AuditQueryRecorder(params)
+	}
+
+	outcome := params.Get("outcome")
+	if outcome != "" && outcome != manage.OutcomeSuccess && outcome != manage.OutcomeFailure {
+		writeJSONError(
+			w,
+			http.StatusBadRequest,
+			"the \"outcome\" query parameter must be \"success\" or \"failure\"",
+		)
+		return
+	}
+
+	records := c.stubAuditRecords()
+	response := map[string]any{"records": records, "hasMore": false}
+	if params.Get("action") == StubMissingCursorAction {
+		response["hasMore"] = true
+	}
+	if params.Get("limit") == "1" {
+		response["records"] = records[:1]
+		response["hasMore"] = true
+		response["nextCursor"] = map[string]any{
+			"afterTimestamp": records[0].Timestamp,
+			"afterId":        records[0].ID,
+		}
+	}
+
+	writeJSON(w, http.StatusOK, response)
+}
+
+func (c *stubDeployEngineController) getAuditRecordHandler(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	id := mux.Vars(r)["id"]
+	exitEarly := c.handleIDErrorTriggers(w, id, http.StatusOK)
+	if exitEarly {
+		return
+	}
+
+	if id != StubAuditRecordID {
+		writeJSONError(
+			w,
+			http.StatusNotFound,
+			fmt.Sprintf("audit record with ID %s not found", id),
+		)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, c.stubAuditRecords()[0])
+}
+
+func (c *stubDeployEngineController) stubAuditRecords() []*manage.AuditRecord {
+	timestamp := c.clock.Now().Unix()
+	return []*manage.AuditRecord{
+		{
+			ID:               StubAuditRecordID,
+			Timestamp:        timestamp,
+			Action:           "instance.destroy",
+			Target:           "test-instance-id",
+			Outcome:          manage.OutcomeSuccess,
+			StatusCode:       http.StatusAccepted,
+			Method:           http.MethodPost,
+			Path:             "/v1/deployments/instances/test-instance-id/destroy",
+			PrincipalMethod:  "apiKey",
+			PrincipalSubject: "test-principal",
+		},
+		{
+			ID:               StubSecondAuditRecordID,
+			Timestamp:        timestamp,
+			Action:           "instance.create",
+			Outcome:          manage.OutcomeFailure,
+			StatusCode:       http.StatusConflict,
+			Method:           http.MethodPost,
+			Path:             "/v1/deployments/instances",
+			PrincipalMethod:  "apiKey",
+			PrincipalSubject: "test-principal",
+		},
+	}
+}
+
+func writeJSON(w http.ResponseWriter, statusCode int, body any) {
+	bodyBytes, _ := json.Marshal(body)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	w.Write(bodyBytes)
+}
+
+func writeJSONError(w http.ResponseWriter, statusCode int, message string) {
+	writeJSON(w, statusCode, errors.Response{Message: message})
 }

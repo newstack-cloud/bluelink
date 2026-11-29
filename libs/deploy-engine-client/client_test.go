@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path"
 	"testing"
@@ -58,6 +59,7 @@ type ClientSuite struct {
 	stubChangeStagingEvents    []*manage.Event
 	stubDriftDetectedEvents    []*manage.Event
 	stubDeploymentEvents       []*manage.Event
+	lastAuditQuery             url.Values
 	suite.Suite
 }
 
@@ -99,6 +101,7 @@ func (s *ClientSuite) SetupSuite() {
 			DeserialiseErrorTriggerID:    deserialiseErrorTriggerID,
 			FailingStreamTriggerID:       failingStreamTriggerID,
 			DriftDetectedChangesetID:     driftDetectedChangesetID,
+			AuditQueryRecorder:           s.recordAuditQuery,
 		},
 		s.stubValidationEvents,
 		s.stubChangeStagingEvents,
@@ -124,6 +127,7 @@ func (s *ClientSuite) SetupSuite() {
 			DeserialiseErrorTriggerID:    deserialiseErrorTriggerID,
 			FailingStreamTriggerID:       failingStreamTriggerID,
 			DriftDetectedChangesetID:     driftDetectedChangesetID,
+			AuditQueryRecorder:           s.recordAuditQuery,
 			UseUnixDomainSocket:          true,
 			UnixDomainSocketPath:         s.testSocketPath,
 		},
@@ -231,11 +235,28 @@ func (s *ClientSuite) Test_fails_to_setup_client_due_to_failing_oauth_provider_t
 	)
 }
 
+func (s *ClientSuite) recordAuditQuery(query url.Values) {
+	s.lastAuditQuery = query
+}
+
 func (s *ClientSuite) createAPIKeyClient(apiKey string) *Client {
 	client, err := NewClient(
 		WithClientEndpoint(s.deployEngineServer.URL),
 		WithClientAuthMethod(AuthMethodAPIKey),
 		WithClientAPIKey(apiKey),
+	)
+	s.Require().NoError(err)
+	return client
+}
+
+// Retries are turned off so an error the stub server triggers reaches the test
+// on the first attempt.
+func (s *ClientSuite) createNoRetryAPIKeyClient() *Client {
+	client, err := NewClient(
+		WithClientEndpoint(s.deployEngineServer.URL),
+		WithClientAuthMethod(AuthMethodAPIKey),
+		WithClientAPIKey(testAPIKey),
+		WithClientHTTPRoundTripper(testutils.CreateDefaultTransport),
 	)
 	s.Require().NoError(err)
 	return client
