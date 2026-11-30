@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.3](https://github.com/newstack-cloud/bluelink/compare/cli/v0.6.2...cli/v0.6.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **cli:** tell state that is not encrypted apart from a wrong key in state import and export ([f5758a6](https://github.com/newstack-cloud/bluelink/commit/f5758a675b4990f41af6c5dfdd095f9f13679915))
+
 ## [0.6.2](https://github.com/newstack-cloud/bluelink/compare/cli/v0.6.1...cli/v0.6.2) (2026-11-26)
 
 
