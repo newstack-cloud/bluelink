@@ -81,5 +81,7 @@ func createClientError(resp *http.Response) *errors.ClientError {
 		Code:                  errResp.Code,
 		ValidationErrors:      errResp.Errors,
 		ValidationDiagnostics: errResp.Diagnostics,
+		InstanceID:            errResp.InstanceID,
+		ChangesetInstanceID:   errResp.ChangesetInstanceID,
 	}
 }

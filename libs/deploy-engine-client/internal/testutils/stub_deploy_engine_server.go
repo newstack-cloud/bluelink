@@ -242,6 +242,7 @@ type postRequestPayload struct {
 	// InstanceName is the user-defined name for the blueprint instance.
 	// This is used when creating a new blueprint instance.
 	InstanceName string `json:"instanceName"`
+	ChangeSetID  string `json:"changeSetId"`
 }
 
 func (c *stubDeployEngineController) createBlueprintValidationHandler(
@@ -436,6 +437,10 @@ func (c *stubDeployEngineController) createBlueprintInstanceHandler(
 		return
 	}
 
+	if handleCreateConflictTriggers(w, payload) {
+		return
+	}
+
 	// Use the provided instance name from the payload if available,
 	// otherwise fall back to a default test name.
 	instanceName := payload.InstanceName
@@ -468,6 +473,15 @@ func (c *stubDeployEngineController) updateBlueprintInstanceHandler(
 	id := vars["id"]
 	exitEarly := c.handleIDErrorTriggers(w, id, http.StatusAccepted)
 	if exitEarly {
+		return
+	}
+
+	payload := &postRequestPayload{}
+	if decodeRequestBody(w, r, payload) {
+		return
+	}
+
+	if handleUpdateConflictTriggers(w, id, payload.ChangeSetID) {
 		return
 	}
 
@@ -546,6 +560,20 @@ func (c *stubDeployEngineController) destroyBlueprintInstanceHandler(
 	id := vars["id"]
 	exitEarly := c.handleIDErrorTriggers(w, id, http.StatusAccepted)
 	if exitEarly {
+		return
+	}
+
+	payload := &postRequestPayload{}
+	if decodeRequestBody(w, r, payload) {
+		return
+	}
+
+	if payload.ChangeSetID == StubOtherInstanceChangesetID {
+		writeConflictError(w, map[string]any{
+			"code":                errors.ErrorCodeChangesetInstanceMismatch,
+			"changesetInstanceId": StubChangesetInstanceID,
+			"instanceId":          id,
+		})
 		return
 	}
 
@@ -1057,6 +1085,78 @@ func writeJSON(w http.ResponseWriter, statusCode int, body any) {
 	w.Write(bodyBytes)
 }
 
+// The fields go at the top level of the body, beside the message, as the engine writes them.
+func writeConflictError(w http.ResponseWriter, fields map[string]any) {
+	body := map[string]any{"message": "conflict"}
+	for key, value := range fields {
+		body[key] = value
+	}
+	writeJSON(w, http.StatusConflict, body)
+}
+
 func writeJSONError(w http.ResponseWriter, statusCode int, message string) {
 	writeJSON(w, statusCode, errors.Response{Message: message})
+}
+
+const (
+	// StubTakenInstanceName is an instance name that the stub server answers a create
+	// with as already in use, held by StubNameHolderInstanceID.
+	StubTakenInstanceName = "test-taken-instance-name"
+	// StubNameHolderInstanceID is the instance that holds StubTakenInstanceName.
+	StubNameHolderInstanceID = "test-name-holder-instance-id"
+	// StubTakenNameHolderGoneInstanceName is an instance name that the stub server
+	// answers a create with as in use, without the holder's ID, as the engine does when
+	// the holder is removed before it can be looked up.
+	StubTakenNameHolderGoneInstanceName = "test-taken-instance-name-holder-gone"
+	// StubOtherInstanceChangesetID is a change set the stub server reports as staged for
+	// StubChangesetInstanceID when a create or destroy uses it.
+	StubOtherInstanceChangesetID = "test-other-instance-changeset-id"
+	// StubChangesetInstanceID is the instance StubOtherInstanceChangesetID was staged for.
+	StubChangesetInstanceID = "test-changeset-instance-id"
+	// StubNewInstanceChangesetID is a change set the stub server reports as staged for a
+	// new instance when an update uses it.
+	StubNewInstanceChangesetID = "test-new-instance-changeset-id"
+	// StubDriftBlockedChangesetID is a change set the stub server answers an update with
+	// as blocked by drift.
+	StubDriftBlockedChangesetID = "test-drift-blocked-changeset-id"
+)
+
+func handleCreateConflictTriggers(w http.ResponseWriter, payload *postRequestPayload) bool {
+	switch {
+	case payload.InstanceName == StubTakenInstanceName:
+		writeConflictError(w, map[string]any{
+			"code":       errors.ErrorCodeInstanceAlreadyExists,
+			"instanceId": StubNameHolderInstanceID,
+		})
+	case payload.InstanceName == StubTakenNameHolderGoneInstanceName:
+		writeConflictError(w, map[string]any{"code": errors.ErrorCodeInstanceAlreadyExists})
+	case payload.ChangeSetID == StubOtherInstanceChangesetID:
+		writeConflictError(w, map[string]any{
+			"code":                errors.ErrorCodeChangesetInstanceMismatch,
+			"changesetInstanceId": StubChangesetInstanceID,
+		})
+	default:
+		return false
+	}
+	return true
+}
+
+func handleUpdateConflictTriggers(w http.ResponseWriter, instanceID string, changesetID string) bool {
+	switch changesetID {
+	case StubNewInstanceChangesetID:
+		writeConflictError(w, map[string]any{
+			"code":       errors.ErrorCodeChangesetInstanceMismatch,
+			"instanceId": instanceID,
+		})
+	case StubDriftBlockedChangesetID:
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"message":              "drift detected",
+			"instanceId":           instanceID,
+			"changesetId":          StubDriftBlockedChangesetID,
+			"reconciliationResult": stubReconciliationCheckResult(instanceID),
+		})
+	default:
+		return false
+	}
+	return true
 }
