@@ -9,7 +9,7 @@ require (
 	github.com/charmbracelet/huh v0.8.0
 	github.com/charmbracelet/lipgloss v1.1.1-0.20250404203927-76690c660834
 	github.com/charmbracelet/x/exp/teatest v0.0.0-20261011004359-2acd7e345453
-	github.com/newstack-cloud/deploy-cli-sdk v0.10.1
+	github.com/newstack-cloud/deploy-cli-sdk v0.10.2
 	github.com/rogpeppe/go-internal v1.14.1
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
@@ -121,10 +121,10 @@ require (
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/muesli/reflow v0.3.0 // indirect
 	github.com/muesli/termenv v0.16.0 // indirect
-	github.com/newstack-cloud/bluelink/libs/blueprint v0.56.0 // indirect
-	github.com/newstack-cloud/bluelink/libs/blueprint-state v0.12.0 // indirect
+	github.com/newstack-cloud/bluelink/libs/blueprint v0.57.0 // indirect
+	github.com/newstack-cloud/bluelink/libs/blueprint-state v0.13.1 // indirect
 	github.com/newstack-cloud/bluelink/libs/common v0.6.0 // indirect
-	github.com/newstack-cloud/bluelink/libs/deploy-engine-client v0.5.2 // indirect
+	github.com/newstack-cloud/bluelink/libs/deploy-engine-client v0.6.0 // indirect
 	github.com/pierrec/lz4/v4 v4.1.28 // indirect
 	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c // indirect
 	github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 // indirect
