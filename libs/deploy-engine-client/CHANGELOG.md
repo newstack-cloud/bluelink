@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/newstack-cloud/bluelink/compare/deploy-engine-client/v0.5.2...deploy-engine-client/v0.6.0) (2026-11-30)
+
+
+### Features
+
+* **deploy-engine-client:** add audit trail queries ([4801be6](https://github.com/newstack-cloud/bluelink/commit/4801be65d16eb4dfafd300df2804e652c05db325))
+* **deploy-engine-client:** add state housekeeping and audit record cleanup ([44be4c2](https://github.com/newstack-cloud/bluelink/commit/44be4c22a070a00b9c19ea2983341b47b34bd35a))
+* **deploy-engine-client:** report the instances behind name and change set conflicts ([49a42f5](https://github.com/newstack-cloud/bluelink/commit/49a42f5a371a2413525e1250f96464243c4581c1))
+
+
+### Dependencies
+
+* **deploy-engine-client:** update blueprint, blueprint-state and common to their latest releases ([7d8ec7e](https://github.com/newstack-cloud/bluelink/commit/7d8ec7ebc8f54d577c03ef9d4cc23c19e41f98a6))
+
 ## [0.5.2](https://github.com/newstack-cloud/bluelink/compare/deploy-engine-client/v0.5.1...deploy-engine-client/v0.5.2) (2026-09-17)
 
 
