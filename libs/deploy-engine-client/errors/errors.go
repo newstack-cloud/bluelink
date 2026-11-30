@@ -93,6 +93,17 @@ type ClientError struct {
 	// is blocked due to drift detection. Contains the reconciliation result
 	// and changeset ID for continuing after reconciliation.
 	DriftBlockedResponse *types.DriftBlockedResponse
+	// InstanceID is set on a 409 to the instance the conflict involves. For
+	// ErrorCodeInstanceAlreadyExists, it is the instance that holds the requested name,
+	// and is empty when that instance was removed before the engine could look it up.
+	// The name has then most likely been freed, and as nothing was deployed, retrying
+	// the create is safe and may succeed.
+	// For ErrorCodeChangesetInstanceMismatch, it is the instance the change set was
+	// applied to, and is empty when the change set was applied to a new instance.
+	InstanceID string
+	// ChangesetInstanceID is set for ErrorCodeChangesetInstanceMismatch to the instance
+	// the change set was staged for, and is empty when it was staged for a new instance.
+	ChangesetInstanceID string
 }
 
 // ValidationError is a struct that represents a validation error
@@ -110,6 +121,10 @@ type Response struct {
 	Code        string             `json:"code,omitempty"`
 	Errors      []*ValidationError `json:"errors,omitempty"`
 	Diagnostics []*core.Diagnostic `json:"validationDiagnostics,omitempty"`
+	// InstanceID and ChangesetInstanceID are set on 409 responses,
+	// as ClientError describes.
+	InstanceID          string `json:"instanceId,omitempty"`
+	ChangesetInstanceID string `json:"changesetInstanceId,omitempty"`
 }
 
 func (e *ClientError) Error() string {
@@ -208,6 +223,37 @@ const ErrorCodeDeployChangeset = "DEPLOY_CHANGESET"
 func IsDeployChangesetError(err error) (*ClientError, bool) {
 	if clientErr, ok := err.(*ClientError); ok {
 		return clientErr, clientErr.Code == ErrorCodeDeployChangeset
+	}
+	return nil, false
+}
+
+// ErrorCodeInstanceAlreadyExists is the error code returned with a 409 when a request
+// to create a blueprint instance names an instance that already exists.
+// ClientError.InstanceID holds the ID of the existing instance when the engine found it,
+// so a caller can update that instance instead.
+const ErrorCodeInstanceAlreadyExists = "INSTANCE_ALREADY_EXISTS"
+
+// IsInstanceAlreadyExistsError checks if the error is a client error
+// indicating that the instance name given to create a blueprint instance is in use.
+func IsInstanceAlreadyExistsError(err error) (*ClientError, bool) {
+	if clientErr, ok := err.(*ClientError); ok {
+		return clientErr, clientErr.Code == ErrorCodeInstanceAlreadyExists
+	}
+	return nil, false
+}
+
+// ErrorCodeChangesetInstanceMismatch is the error code returned with a 409 when a
+// deploy or destroy uses a change set staged for a different target: another instance,
+// a new instance when the target exists, or an existing instance when the request
+// creates one.
+// ClientError.ChangesetInstanceID and ClientError.InstanceID hold the two instances.
+const ErrorCodeChangesetInstanceMismatch = "CHANGESET_INSTANCE_MISMATCH"
+
+// IsChangesetInstanceMismatchError checks if the error is a client error
+// indicating that a change set was used with an instance it wasn't staged for.
+func IsChangesetInstanceMismatchError(err error) (*ClientError, bool) {
+	if clientErr, ok := err.(*ClientError); ok {
+		return clientErr, clientErr.Code == ErrorCodeChangesetInstanceMismatch
 	}
 	return nil, false
 }
