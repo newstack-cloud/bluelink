@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/newstack-cloud/bluelink/libs/plugin-framework/pluginservicev1"
+	"github.com/newstack-cloud/bluelink/libs/plugin-framework/plugintelemetry"
 	"github.com/newstack-cloud/bluelink/libs/plugin-framework/providerserverv1"
 	"github.com/newstack-cloud/bluelink/libs/plugin-framework/transformerserverv1"
 	"google.golang.org/grpc"
@@ -69,12 +70,16 @@ func createV1TransformerPlugin(info *pluginservicev1.PluginInstanceInfo, hostID 
 }
 
 func createGRPCConnection(info *pluginservicev1.PluginInstanceInfo) (*grpc.ClientConn, error) {
-	if info.UnixSocketPath != "" {
-		return grpc.NewClient("unix://"+info.UnixSocketPath, grpc.WithTransportCredentials(
-			insecure.NewCredentials(),
-		))
+	options := []grpc.DialOption{
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		// So that the work a plugin does for a deployment belongs to that deployment's
+		// trace rather than to a trace of its own with nothing to tie it back.
+		grpc.WithUnaryInterceptor(plugintelemetry.UnaryClientInterceptor()),
 	}
-	return grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", info.TCPPort), grpc.WithTransportCredentials(
-		insecure.NewCredentials(),
-	))
+
+	if info.UnixSocketPath != "" {
+		return grpc.NewClient("unix://"+info.UnixSocketPath, options...)
+	}
+
+	return grpc.NewClient(fmt.Sprintf("127.0.0.1:%d", info.TCPPort), options...)
 }

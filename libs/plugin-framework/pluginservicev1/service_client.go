@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/newstack-cloud/bluelink/libs/plugin-framework/plugintelemetry"
 	grpc "google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -22,6 +23,10 @@ func NewEnvServiceClient() (ServiceClient, func(), error) {
 		grpc.WithTransportCredentials(
 			insecure.NewCredentials(),
 		),
+		// The call back into the engine carries the plugin's context too, so that a
+		// plugin reaching another plugin through the host produces one trace rather
+		// than two halves of one. Inert until a plugin process installs a propagator.
+		grpc.WithUnaryInterceptor(plugintelemetry.UnaryClientInterceptor()),
 	)
 	if err != nil {
 		return nil, nil, err
