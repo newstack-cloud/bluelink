@@ -2,6 +2,14 @@
 
 Infrastructure management simplified
 
+> [!WARNING]
+> **Bluelink has been paused indefinitely since December 2026.** There won't be any new features, bug fixes, security fixes or support, so don't start using it for anything you depend on.
+>
+> - The plugin registry at `registry.bluelink.dev` has been shut down, so the CLI and the Bluelink Manager can no longer download plugins from it.
+> - bluelink.dev goes offline in June 2027. Uninstall Bluelink before then: its tools will keep trying to download plugins from an address NewStack no longer controls. The [source of the docs](https://github.com/newstack-cloud/bluelink-docs) stays on GitHub.
+>
+> The code stays available under its existing licence. NewStack's open source work is now focused on [lo1](https://lo1.dev).
+
 - [Contributing](./CONTRIBUTING.md)
 - [Architecture Overview](./ARCHITECTURE_OVERVIEW.md)
 - [Docs Site](https://bluelink.dev)
